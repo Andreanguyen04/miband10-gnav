@@ -1,0 +1,55 @@
+name: Build iOS IPA (Unsigned for Sideloadly)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - "ios-app/**"
+      - ".github/workflows/build-ios-ipa.yml"
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios-app
+        run: xcodegen generate
+
+      - name: Build unsigned Release app (iphoneos)
+        working-directory: ios-app
+        run: |
+          xcodebuild \
+            -project MiBand10GNav.xcodeproj \
+            -scheme MiBand10GNav \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            -derivedDataPath build \
+            clean build
+
+      - name: Package GNavBand-unsigned.ipa
+        working-directory: ios-app
+        run: |
+          rm -rf Payload GNavBand-unsigned.ipa
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/MiBand10GNav.app Payload/
+          zip -r -9 GNavBand-unsigned.ipa Payload
+          ls -lh GNavBand-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GNavBand-unsigned-ipa
+          path: ios-app/GNavBand-unsigned.ipa
+          retention-days: 30
