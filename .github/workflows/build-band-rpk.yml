@@ -1,0 +1,60 @@
+name: Build Band 10 Quick App (RPK)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "band-app/**"
+      - ".github/workflows/build-band-rpk.yml"
+  workflow_dispatch:
+
+jobs:
+  build-rpk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+
+      - name: Generate placeholder icon if missing
+        shell: python
+        run: |
+          import os, struct, zlib
+          path = "band-app/src/common/logo.png"
+          if not os.path.exists(path):
+              os.makedirs(os.path.dirname(path), exist_ok=True)
+              w = h = 192
+              cx = cy = w // 2
+              rows = []
+              for y in range(h):
+                  row = bytearray([0])
+                  for x in range(w):
+                      d2 = (x - cx) ** 2 + (y - cy) ** 2
+                      row.extend((74, 222, 128) if 45 ** 2 <= d2 <= 62 ** 2 else (0, 0, 0))
+                  rows.append(bytes(row))
+              raw = b"".join(rows)
+              def chunk(tag, data):
+                  return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+              png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+              with open(path, "wb") as f:
+                  f.write(png)
+              print("Generated", path)
+
+      - name: Install dependencies and build RPK
+        working-directory: band-app
+        run: |
+          npm install --no-audit --no-fund
+          npx aiot build
+          ls -la dist
+
+      - name: Upload RPK artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: GNavBand-rpk
+          path: band-app/dist/*.rpk
+          if-no-files-found: error
