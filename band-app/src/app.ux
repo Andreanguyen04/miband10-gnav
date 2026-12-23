@@ -1,0 +1,10 @@
+<script>
+export default {
+  onCreate() {
+    console.info('GNav Band created')
+  },
+  onDestroy() {
+    console.info('GNav Band destroyed')
+  }
+}
+</script>
