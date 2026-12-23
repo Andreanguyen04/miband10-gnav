@@ -1,0 +1,86 @@
+<template>
+  <div class="page">
+    <text class="status">{{ status }}</text>
+    <text class="arrow">{{ arrow }}</text>
+    <text class="dist">{{ distance }}</text>
+    <text class="hint">{{ instruction }}</text>
+  </div>
+</template>
+
+<script>
+import interconnect from '@system.interconnect'
+
+export default {
+  private: {
+    status: 'Sẵn sàng',
+    arrow: '↑',
+    distance: '-- m',
+    instruction: 'Đang chờ iPhone...'
+  },
+
+  onInit() {
+    try {
+      const conn = interconnect.instance()
+      conn.getReadyState({
+        success: (data) => {
+          this.status = data.status === 1 ? 'Đã kết nối' : 'Chưa kết nối'
+        },
+        fail: () => {
+          this.status = 'Chế độ chờ'
+        }
+      })
+      conn.onmessage = (data) => {
+        try {
+          const msg = typeof data.data === 'string' ? JSON.parse(data.data) : data.data
+          if (msg.arrow) this.arrow = msg.arrow
+          if (msg.distance) this.distance = msg.distance
+          if (msg.instruction) this.instruction = msg.instruction
+          this.status = 'Đang dẫn đường'
+        } catch (e) {
+          this.instruction = String(data.data || '')
+        }
+      }
+    } catch (e) {
+      this.status = 'Độc lập'
+    }
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 212px;
+  height: 520px;
+  background-color: #000000;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 16px;
+}
+
+.status {
+  color: #4ade80;
+  font-size: 20px;
+  margin-bottom: 24px;
+}
+
+.arrow {
+  color: #ffffff;
+  font-size: 84px;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+.dist {
+  color: #4ade80;
+  font-size: 36px;
+  font-weight: bold;
+  margin-bottom: 16px;
+}
+
+.hint {
+  color: #d4d4d8;
+  font-size: 20px;
+  text-align: center;
+}
+</style>
