@@ -305,9 +305,19 @@ final class NavigationManager: NSObject, ObservableObject {
             )
         }
 
-        let sampled = stride(from: 0, to: routeCoordinates.count, by: max(1, routeCoordinates.count / 24))
-            .map { project(routeCoordinates[$0]) }
-            .filter { $0.x >= -60 && $0.x <= 260 && $0.y >= -60 && $0.y <= 330 }
+        let totalCount: Int = routeCoordinates.count
+        let step: Int = max(1, totalCount / 24)
+        let indices: StrideTo<Int> = stride(from: 0, to: totalCount, by: step)
+
+        var sampled: [BandMapPoint] = []
+        for idx in indices {
+            let pt: BandMapPoint = project(routeCoordinates[idx])
+            let inX: Bool = pt.x >= -60 && pt.x <= 260
+            let inY: Bool = pt.y >= -60 && pt.y <= 330
+            if inX && inY {
+                sampled.append(pt)
+            }
+        }
 
         mapFrame = BandMapFrame(
             zoom: mapZoom,
